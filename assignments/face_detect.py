@@ -67,3 +67,18 @@ train_df = train_df.reset_index(drop = True)
 val_df = val_df.reset_index(drop = True)
 print(len(train_df), len(val_df)) 
 print(train_df["gender"].mean(), val_df["gender"].mean())
+
+train_tf = transforms.Compose([
+    transforms.Resize((64, 64)),
+    transforms.RandomHorizontalFlip(),
+    transforms.ToTensor(),
+    transforms.Normalize([0.5] * 3, [0.5] * 3),
+])
+val_tf = transforms.Compose([
+    transforms.Resize((64, 64)),
+    transforms.ToTensor(),
+    transforms.Normalize([0.5] * 3, [0.5] * 3),
+])
+
+train_loader = DataLoader(FaceDataset(train_df.reset_index(drop=True), train_tf), batch_size=64, shuffle=True)
+val_loader = DataLoader(FaceDataset(val_df.reset_index(drop=True), val_tf), batch_size=64)

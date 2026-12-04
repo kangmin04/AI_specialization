@@ -87,7 +87,7 @@ def run_epoch(loader, train):
             logits = model(x).squeeze(1) # turn into (64, )
             loss = criterion(logits, y)
             if train:
-                optimizer.zero_grad() # set previous computed weight into 0 
+                optimizer.zero_grad() # set previous computed gradient into 0 
                 # bc pytorch accumulates its weight -> MUST DELETE PREVIOUS WEIGHT
                 loss.backward()
                 optimizer.step() # update gradient (Gradient Descent)
@@ -119,12 +119,12 @@ plt.show()
 
 
 
-MY_FACE = "/Users/kangmin/Desktop/personal-study/AI/assignments/my_face.jpg"  
-if os.path.exists(MY_FACE):
-    model.eval()
-    x = val_tf(Image.open(MY_FACE).convert("RGB")).unsqueeze(0).to(device)
-    with torch.no_grad():
-        p_female = torch.sigmoid(model(x)).item()
-    gender = "여" if p_female >= 0.5 else "남"
-    prob = p_female if gender == "여" else 1 - p_female
-    print(f"예측 성별: {gender} / 확률: {prob:.4f}")
+# MY_FACE = "/Users/kangmin/Desktop/personal-study/AI/assignments/my_face.jpg"  
+# if os.path.exists(MY_FACE):
+#     model.eval()
+#     x = val_tf(Image.open(MY_FACE).convert("RGB")).unsqueeze(0).to(device)
+#     with torch.no_grad():
+#         p_female = torch.sigmoid(model(x)).item()
+#     gender = "여" if p_female >= 0.5 else "남"
+#     prob = p_female if gender == "여" else 1 - p_female
+#     print(f"예측 성별: {gender} / 확률: {prob:.4f}")

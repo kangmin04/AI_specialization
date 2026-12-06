@@ -8,6 +8,7 @@ from PIL import Image
 from sklearn.model_selection import train_test_split
 from torch.utils.data import Dataset, DataLoader
 from torchvision import transforms
+torch.manual_seed(42)
 
 path = kagglehub.dataset_download("roshan81/ageutk")
 df = pd.read_csv(os.path.join(path, "ageutk_full.csv"))
@@ -26,7 +27,7 @@ class FaceDataset(Dataset):
     def __getitem__(self, idx):
         row = self.df.iloc[idx]
         img = Image.open(os.path.join(img_dir, row["files"])).convert("RGB") # unify input tensor into 3 channel 
-        label = torch.tensor(row["gender"], dtype=torch.float32)  # 0=남, 1=여
+        label = torch.tensor(row["gender"], dtype=torch.float32)  # 0=MALE, 1=F
         return self.transform(img), label
 
 
@@ -90,7 +91,7 @@ def run_epoch(loader, train):
                 optimizer.zero_grad() # set previous computed gradient into 0 
                 # bc pytorch accumulates its weight -> MUST DELETE PREVIOUS WEIGHT
                 loss.backward()
-                optimizer.step() # update gradient (Gradient Descent)
+                optimizer.step() # update weights using gradients (Gradient Descent)
             total_loss += loss.item() * len(y)
             correct += ((logits > 0).float() == y).sum().item()  # logit>0 <=> sigmoid>0.5
             n += len(y)
@@ -98,14 +99,18 @@ def run_epoch(loader, train):
 
 EPOCHS = 16
 hist = {"train_loss": [], "val_loss": [], "train_acc": [], "val_acc": []}
+best_val_loss = float("inf")
 for epoch in range(EPOCHS):
     tl, ta = run_epoch(train_loader, train=True)
     vl, va = run_epoch(val_loader, train=False)
     for k, v in zip(hist, [tl, vl, ta, va]):
         hist[k].append(v)
     print(f"[{epoch+1}/{EPOCHS}] train loss {tl:.4f} acc {ta:.4f} | val loss {vl:.4f} acc {va:.4f}")
-
-torch.save(model.state_dict(), "gender_cnn.pth")
+    if vl < best_val_loss:
+        best_val_loss = vl
+        torch.save(model.state_dict(), "gender_cnn.pth")
+        print(f"  -> best model saved (epoch {epoch+1})")
+# torch.save(model.state_dict(), "gender_cnn.pth")
 
 fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(12, 4))
 ax1.plot(hist["train_loss"], label="train")

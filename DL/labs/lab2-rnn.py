@@ -96,3 +96,39 @@ def generate(n, keep_memory):
 
 print("메모 있음:", generate(43, keep_memory=True))
 print("메모 없음:", generate(43, keep_memory=False))
+
+K, H = 8, 64      # 글자 종류 8개, 메모장 크기 64
+
+def recall_accuracy(rnn_class, T, steps = 1500):
+    torch.manual_seed(0)
+    rnn = rnn_class(K, H, batch_first = True)
+    head = nn.Linear(H, K) # 여기선 W_hy라고 생각하면된다. pytorch의 nn.RNN엔 이게 없기때문. 
+    # * : 언패킹 (리스트나 튜플 요소를 하나씩 꺼내 전달 )
+    params = [*rnn.parameters(), *head.parameters()]
+
+    for step in range(steps):
+        s = torch.randint(K, (128, T))           # 길이 T짜리 랜덤 문자열 128개
+        _, h = rnn(F.one_hot(s, K).float()) # 마지막의 h만 받음
+        logits = head(h[0]) 
+        loss = F.cross_entropy(logits, s[:,0]) #  s[:,0] - 모든줄의 0번째 칸
+        loss.backward()
+        nn.utils.clip_grad_norm_(params, 1.0)    # gradient가 너무 커지면 잘라낸다 (폭발 방지)
+        opt.step()
+    with torch.no_grad():                        # 평가: 처음 보는 문자열 2000개
+            s = torch.randint(K, (2000, T))
+            _, h = rnn(F.one_hot(s, K).float())
+            return (head(h[0]).argmax(1) == s[:, 0]).float().mean().item()
+    
+lengths = [5, 10, 20, 30, 50]
+plt.figure(figsize=(7, 4))
+for cls in [nn.RNN, nn.GRU]:
+    acc = [recall_accuracy(cls, T) for T in lengths]
+    print(cls.__name__, [f"{T}글자: {a:.0%}" for T, a in zip(lengths, acc)])
+    plt.plot(lengths, acc, "o-", label=cls.__name__)
+plt.axhline(1 / K, ls="--", c="gray", label="찍기 (12.5%)")
+plt.xlabel("문자열 길이 T")
+plt.ylabel("첫 글자를 맞힌 비율")
+plt.title("몇 글자 전까지 기억할 수 있나")
+plt.legend()
+plt.tight_layout()
+plt.show()
